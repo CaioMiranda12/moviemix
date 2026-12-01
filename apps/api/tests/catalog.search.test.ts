@@ -104,6 +104,7 @@ describe("TMDB search client", () => {
             {
               id: 5,
               name: "Série exemplo",
+              original_name: "Example series",
               overview: "Sinopse",
               poster_path: "/tv.jpg",
               first_air_date: "2025-02-03",
@@ -122,6 +123,7 @@ describe("TMDB search client", () => {
       id: 5,
       mediaType: "tv",
       title: "Série exemplo",
+      originalTitle: "Example series",
       overview: "Sinopse",
       posterPath: "/tv.jpg",
       releaseDate: "2025-02-03",
@@ -137,4 +139,188 @@ describe("TMDB search client", () => {
       makeSearchCatalog("test-token", fetcher)("matrix", "movie"),
     ).rejects.toBeInstanceOf(TmdbUnavailableError);
   });
+});
+
+describe("busca unificada", () => {
+  it("balances localized and original title relevance, popularity and votes", async () => {
+    const unified = buildApp({
+      searchCatalog: async (_, type) =>
+        type === "movie"
+          ? [
+              {
+                ...result,
+                title: "Batman",
+                originalTitle: "The Dark Knight",
+                voteCount: 37527,
+                popularity: 48,
+              },
+              {
+                ...result,
+                id: 2,
+                title: "Dark Story",
+                voteCount: 1000,
+                popularity: 20,
+              },
+              {
+                ...result,
+                id: 3,
+                title: "Another Dark",
+                voteCount: 999,
+                popularity: 100,
+              },
+              {
+                ...result,
+                id: 4,
+                title: "Dark Future",
+                voteCount: 0,
+                releaseDate: "2999-01-01",
+                popularity: 10,
+              },
+              {
+                ...result,
+                id: 5,
+                title: "Dark Past",
+                voteCount: 0,
+                releaseDate: "2000-01-01",
+                popularity: 200,
+              },
+              {
+                ...result,
+                id: 6,
+                title: "Escuro",
+                originalTitle: "Dark",
+                voteCount: 12,
+                popularity: 5,
+              },
+              { ...result, id: 7, title: "Dark Unknown", popularity: 200 },
+            ]
+          : [
+              {
+                ...result,
+                id: 70523,
+                mediaType: "tv",
+                title: "Dárk",
+                voteCount: 8037,
+                popularity: 44,
+              },
+              {
+                ...result,
+                id: 8,
+                mediaType: "tv",
+                title: "Dark Matter",
+                voteCount: 500,
+                popularity: 30,
+              },
+              {
+                ...result,
+                id: 9,
+                mediaType: "tv",
+                title: "Dark Other",
+                voteCount: 499,
+                popularity: 100,
+              },
+              {
+                ...result,
+                id: 10,
+                mediaType: "tv",
+                title: "Dark",
+                voteCount: 0,
+                popularity: 1,
+              },
+            ],
+    });
+    try {
+      const response = await unified.inject({
+        method: "GET",
+        url: "/catalog/search?q=%20DARK%20&type=all",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(
+        response
+          .json()
+          .results.map(
+            (item: { mediaType: string; id: number }) =>
+              `${item.mediaType}-${item.id}`,
+          ),
+      ).toEqual([
+        "tv-70523",
+        "movie-2",
+        "tv-8",
+        "movie-42",
+        "movie-6",
+        "tv-10",
+        "movie-4",
+      ]);
+    } finally {
+      await unified.close();
+    }
+  });
+});
+
+describe("weighted search ranking", () => {
+  it.each(["one punch", "ONE-PUNCH", "one punch man"])(
+    "ranks the popular anime first for %s",
+    async (query) => {
+      const unified = buildApp({
+        searchCatalog: async (_, type) =>
+          type === "movie"
+            ? [
+                {
+                  ...result,
+                  id: 1,
+                  title: "One Punch",
+                  voteCount: 1,
+                  popularity: 0.4675,
+                },
+                {
+                  ...result,
+                  id: 2,
+                  title: "One Punch",
+                  voteCount: 0,
+                  popularity: 0.136,
+                },
+                {
+                  ...result,
+                  id: 3,
+                  title: "One Punch",
+                  voteCount: 0,
+                  popularity: 0.0418,
+                },
+              ]
+            : [
+                {
+                  ...result,
+                  id: 4,
+                  mediaType: "tv",
+                  title: "One-Punch Man",
+                  voteCount: 4317,
+                  popularity: 41.1314,
+                },
+                {
+                  ...result,
+                  id: 5,
+                  mediaType: "tv",
+                  title: "Code Blue",
+                  voteCount: 2,
+                  popularity: 0.2644,
+                },
+              ],
+      });
+      try {
+        const response = await unified.inject({
+          method: "GET",
+          url: `/catalog/search?q=${encodeURIComponent(query)}&type=all`,
+        });
+        expect(response.statusCode).toBe(200);
+        const results = response.json().results;
+        expect(results[0]).toMatchObject({ id: 4, mediaType: "tv" });
+        expect(results.map((item: { id: number }) => item.id)).not.toContain(5);
+        if (query !== "one punch man") {
+          expect(results.map((item: { id: number }) => item.id)).toContain(1);
+        }
+      } finally {
+        await unified.close();
+      }
+    },
+  );
 });

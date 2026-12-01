@@ -80,6 +80,9 @@ export interface CatalogSearchResult {
   posterPath: string | null;
   releaseDate: string;
   voteAverage: number;
+  originalTitle?: string;
+  voteCount?: number;
+  popularity?: number;
 }
 
 interface TmdbSearchItem {
@@ -87,11 +90,15 @@ interface TmdbSearchItem {
   id: number;
   title?: string;
   name?: string;
+  original_title?: string;
+  original_name?: string;
   overview: string;
   poster_path: string | null;
   release_date?: string;
   first_air_date?: string;
   vote_average: number;
+  vote_count?: number;
+  popularity?: number;
 }
 
 export type SearchCatalog = (
@@ -139,6 +146,19 @@ export function makeSearchCatalog(
             ? (item.release_date ?? "")
             : (item.first_air_date ?? ""),
         voteAverage: item.vote_average,
+        ...((mediaType === "movie" ? item.original_title : item.original_name)
+          ? {
+              originalTitle: (mediaType === "movie"
+                ? item.original_title
+                : item.original_name)!,
+            }
+          : {}),
+        ...(typeof item.vote_count === "number"
+          ? { voteCount: item.vote_count }
+          : {}),
+        ...(typeof item.popularity === "number"
+          ? { popularity: item.popularity }
+          : {}),
       }));
     } catch {
       throw new TmdbUnavailableError();

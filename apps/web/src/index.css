@@ -59,3 +59,166 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Catálogo cinematográfico: espaço para a escala e a sombra dentro do trilho. */
+.cinema-rail {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.75rem;
+  padding: 1.25rem 0.75rem 1.75rem;
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+.cinema-card {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  flex: 0 0 clamp(145px, 19vw, 220px);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 2px solid #ffffff14;
+  border-radius: 0.9rem;
+  background: #202027;
+  scroll-snap-align: start;
+  box-shadow: 0 8px 18px #0006;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+.cinema-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    filter 260ms ease,
+    transform 350ms ease;
+}
+.cinema-card-info {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.5rem 0.8rem 0.8rem;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    #101014d9 40%,
+    #101014 100%
+  );
+}
+.cinema-placeholder {
+  display: grid;
+  place-items: center;
+  height: 70%;
+  padding: 1rem;
+  text-align: center;
+  color: #a1a1aa;
+}
+.cinema-card:focus-visible,
+.cinema-card:active {
+  transform: scale(1.06);
+  z-index: 1;
+  border-color: #34d399;
+  box-shadow:
+    0 0 0 1px #34d39966,
+    0 0 22px #34d39945,
+    0 14px 24px #000a;
+}
+@media (hover: hover) {
+  .cinema-card:hover {
+    transform: scale(1.06);
+    z-index: 1;
+    border-color: #34d399;
+    box-shadow:
+      0 0 0 1px #34d39966,
+      0 0 22px #34d39945,
+      0 14px 24px #000a;
+  }
+}
+.cinema-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid #ffffff26;
+  border-radius: 999px;
+  background: #ffffff0d;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.cinema-arrow:hover {
+  background: #ffffff20;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-card {
+    transition: none;
+  }
+  .cinema-card:hover,
+  .cinema-card:focus-visible,
+  .cinema-card:active {
+    transform: none;
+  }
+}
+
+/* Controles do carrossel: SVG centralizado, sem depender da linha da fonte. */
+.cinema-rail-arrow {
+  flex: none;
+  padding: 0;
+  line-height: 0;
+  color: #e4e4e7;
+  border-color: #ffffff30;
+  background: linear-gradient(145deg, #33333d, #17171e 75%);
+  box-shadow:
+    0 4px 12px #0008,
+    inset 0 1px 0 #ffffff12;
+  transition:
+    transform 180ms ease,
+    background 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.cinema-rail-arrow svg {
+  display: block;
+  flex: none;
+  transition: transform 180ms ease;
+}
+.cinema-rail-arrow:focus-visible {
+  color: #a7f3d0;
+  border-color: #34d399;
+  box-shadow:
+    0 0 16px #34d39940,
+    0 6px 14px #0008;
+}
+@media (hover: hover) {
+  .cinema-rail-arrow:hover {
+    transform: translateY(-2px) scale(1.06);
+    color: #d1fae5;
+    border-color: #34d399;
+    background: linear-gradient(145deg, #245747, #142822 80%);
+    box-shadow:
+      0 0 16px #34d39940,
+      0 6px 14px #0008;
+  }
+  .cinema-card:hover img {
+    transform: scale(1.035);
+    filter: brightness(1.07);
+  }
+}
+.cinema-rail-arrow:active {
+  transform: scale(0.94);
+  box-shadow: inset 0 2px 6px #0008;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-rail-arrow,
+  .cinema-rail-arrow svg,
+  .cinema-card img {
+    transition: none;
+  }
+  .cinema-rail-arrow:hover,
+  .cinema-rail-arrow:active,
+  .cinema-card:hover img {
+    transform: none;
+  }
+}
