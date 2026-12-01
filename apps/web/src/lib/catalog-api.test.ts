@@ -57,3 +57,55 @@ describe("requisições simultâneas ao catálogo", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("paginação do catálogo inicial", () => {
+  it("keeps weekly trending first and continues with the first popular movie page", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ results: [] })))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [], page: 1, hasMore: true })),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ results: [], page: 2, hasMore: false })),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(catalogApi.movieRailPage(1)).resolves.toEqual({
+      results: [],
+      page: 1,
+      hasMore: true,
+    });
+    await expect(catalogApi.movieRailPage(2)).resolves.toEqual({
+      results: [],
+      page: 2,
+      hasMore: true,
+    });
+    await expect(catalogApi.movieRailPage(3)).resolves.toEqual({
+      results: [],
+      page: 3,
+      hasMore: false,
+    });
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/catalog/trending",
+      "/api/catalog/filter-page?type=movie&page=1",
+      "/api/catalog/filter-page?type=movie&page=2",
+    ]);
+  });
+  it("passes the series page directly to the API", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ results: [], page: 2, hasMore: false })),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(catalogApi.popularSeriesPage(2)).resolves.toEqual({
+      results: [],
+      page: 2,
+      hasMore: false,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/catalog/filter-page?type=tv&page=2",
+      expect.anything(),
+    );
+  });
+});

@@ -7,9 +7,27 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { AppHeader } from "./AppHeader";
 import { CatalogPage } from "./CatalogPage";
 import { catalogApi } from "../lib/catalog-api";
+
+function CatalogWithHeader() {
+  const location = useLocation();
+  return (
+    <>
+      <AppHeader
+        email="teste@example.com"
+        pathname={location.pathname}
+        search={location.search}
+        onLogout={vi.fn()}
+        loggingOut={false}
+        logoutError=""
+      />
+      <CatalogPage />
+    </>
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -18,16 +36,19 @@ afterEach(() => {
 
 describe("acessibilidade e recuperação do catálogo", () => {
   it("oferece atalho para o conteúdo e navegação identificada", async () => {
-    vi.spyOn(catalogApi, "popularSeries").mockResolvedValue([]);
-    vi.spyOn(catalogApi, "trending").mockResolvedValue([]);
+    vi.spyOn(catalogApi, "popularSeriesPage").mockResolvedValue({
+      results: [],
+      page: 1,
+      hasMore: false,
+    });
+    vi.spyOn(catalogApi, "movieRailPage").mockResolvedValue({
+      results: [],
+      page: 1,
+      hasMore: false,
+    });
     render(
       <MemoryRouter>
-        <CatalogPage
-          email="teste@example.com"
-          onLogout={vi.fn()}
-          loggingOut={false}
-          logoutError=""
-        />
+        <CatalogWithHeader />
       </MemoryRouter>,
     );
     const skip = screen.getByRole("link", { name: "Pular para o conteúdo" });
@@ -40,19 +61,18 @@ describe("acessibilidade e recuperação do catálogo", () => {
   });
 
   it("permite repetir a busca do catálogo após uma falha", async () => {
-    vi.spyOn(catalogApi, "popularSeries").mockResolvedValue([]);
+    vi.spyOn(catalogApi, "popularSeriesPage").mockResolvedValue({
+      results: [],
+      page: 1,
+      hasMore: false,
+    });
     const trending = vi
-      .spyOn(catalogApi, "trending")
+      .spyOn(catalogApi, "movieRailPage")
       .mockRejectedValueOnce(new Error("Indisponível"))
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce({ results: [], page: 1, hasMore: false });
     render(
       <MemoryRouter>
-        <CatalogPage
-          email="teste@example.com"
-          onLogout={vi.fn()}
-          loggingOut={false}
-          logoutError=""
-        />
+        <CatalogWithHeader />
       </MemoryRouter>,
     );
     await screen.findByRole("alert");

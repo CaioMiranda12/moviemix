@@ -56,15 +56,6 @@ export function TitleDetailsPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-5 py-8 pb-28 text-zinc-100 sm:px-8 md:pb-8">
-      <header className="flex items-center justify-between border-b border-white/10 pb-6">
-        <Link to="/" className="text-2xl font-bold text-emerald-400">
-          MovieMix
-        </Link>
-        <Link to="/" className="text-sm text-emerald-400 hover:underline">
-          ← Voltar ao catálogo
-        </Link>
-      </header>
-
       {invalidRoute ? (
         <p role="alert" className="py-12 text-red-400">
           Endereço de título inválido.

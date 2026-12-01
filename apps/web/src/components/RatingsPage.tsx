@@ -79,14 +79,6 @@ export function RatingsPage() {
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-5 py-8 pb-28 sm:px-8 md:pb-8">
       {confirmationDialog}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <Link to="/" className="text-2xl font-bold text-emerald-400">
-          MovieMix
-        </Link>
-        <Link to="/" className="text-sm text-emerald-400 hover:underline">
-          ← Voltar ao catálogo
-        </Link>
-      </header>
       <section className="py-10">
         <h1 className="text-3xl font-bold">Minhas avaliações</h1>
         <p className="mt-2 text-zinc-400">

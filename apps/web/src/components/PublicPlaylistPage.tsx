@@ -142,12 +142,14 @@ export function PublicPlaylistPage({ isAuthenticated }: Props) {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-4 py-6 pb-8 text-zinc-100 sm:px-8 sm:py-8">
-      <header className="mb-8">
-        <Link to="/" className="font-bold text-emerald-400">
-          MovieMix
-        </Link>
-      </header>
+    <main className="mx-auto min-h-screen max-w-5xl px-4 py-6 pb-28 text-zinc-100 md:pb-8 sm:px-8 sm:py-8">
+      {!isAuthenticated && (
+        <header className="mb-8">
+          <Link to="/" className="font-bold text-emerald-400">
+            MovieMix
+          </Link>
+        </header>
+      )}
       {error && (
         <p role="alert" className="rounded-xl border border-white/10 p-5">
           {error}

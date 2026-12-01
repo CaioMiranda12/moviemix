@@ -3,7 +3,7 @@ import type { Location } from "react-router-dom";
 import { PublicPlaylistPage } from "./components/PublicPlaylistPage";
 import { PlaylistDetailsPage } from "./components/PlaylistDetailsPage";
 import { PlaylistsPage } from "./components/PlaylistsPage";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -12,6 +12,7 @@ import {
   useNavigate,
   useLocation,
 } from "react-router-dom";
+import { AppHeader } from "./components/AppHeader";
 import { MobileNavigation } from "./components/MobileNavigation";
 import { QuickCreatePlaylist } from "./components/QuickCreatePlaylist";
 import { LoginForm } from "./components/LoginForm";
@@ -34,6 +35,21 @@ function AppRoutes() {
   const backgroundLocation = (
     location.state as { backgroundLocation?: Location } | null
   )?.backgroundLocation;
+
+  // The visible route stays the same while a title modal is open.
+  const pageKey = (backgroundLocation || location).key;
+  useEffect(() => {
+    if (!("scrollRestoration" in window.history)) return;
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!checkingSession)
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pageKey, checkingSession]);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +110,16 @@ function AppRoutes() {
 
   return (
     <>
+      {user && (
+        <AppHeader
+          email={user.email}
+          pathname={(backgroundLocation || location).pathname}
+          search={(backgroundLocation || location).search}
+          onLogout={handleLogout}
+          loggingOut={loggingOut}
+          logoutError={logoutError}
+        />
+      )}
       {user && <MobileNavigation />}
       {user && <QuickCreatePlaylist />}
       <Routes location={backgroundLocation || location}>
@@ -115,18 +141,7 @@ function AppRoutes() {
 
         <Route
           path="/"
-          element={
-            user ? (
-              <CatalogPage
-                email={user.email}
-                onLogout={handleLogout}
-                loggingOut={loggingOut}
-                logoutError={logoutError}
-              />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
+          element={user ? <CatalogPage /> : <Navigate to="/login" replace />}
         />
 
         <Route
@@ -161,7 +176,11 @@ function AppRoutes() {
           path="/profile"
           element={
             user ? (
-              <ProfilePage email={user.email} />
+              <ProfilePage
+                email={user.email}
+                onLogout={handleLogout}
+                loggingOut={loggingOut}
+              />
             ) : (
               <Navigate to="/login" replace />
             )

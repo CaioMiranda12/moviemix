@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { catalogApi, type CatalogItem } from "../lib/catalog-api";
-
-type CatalogPageProps = {
-  email: string;
-  onLogout: () => Promise<void>;
-  loggingOut: boolean;
-  logoutError: string;
-};
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import {
+  catalogApi,
+  type CatalogItem,
+  type CatalogPage as CatalogPageData,
+} from "../lib/catalog-api";
 
 function MediaCard({ item }: { item: CatalogItem }) {
   const location = useLocation();
@@ -45,19 +42,148 @@ function MediaCard({ item }: { item: CatalogItem }) {
   );
 }
 
-function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
+function MediaRail({
+  title,
+  items,
+  initialPage,
+  loadPage,
+}: {
+  title: string;
+  items: CatalogItem[];
+  initialPage?: CatalogPageData;
+  loadPage?: (page: number) => Promise<CatalogPageData>;
+}) {
   const rail = useRef<HTMLDivElement>(null);
-  function move(direction: number) {
-    const element = rail.current;
-    if (!element) return;
+  const [extra, setExtra] = useState<CatalogItem[]>([]);
+  const [page, setPage] = useState(initialPage?.page ?? 1);
+  const [hasMore, setHasMore] = useState(initialPage?.hasMore ?? false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState(false);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+  const pending = useRef(false);
+  const nextPage = useRef((initialPage?.page ?? 1) + 1);
+  const canLoad = useRef(initialPage?.hasMore ?? false);
+  const mounted = useRef(false);
+  const advanceAfterLoad = useRef(false);
+  const lastScroll = useRef(0);
+  const known = new Set<string>();
+  const allItems = [...items, ...extra].filter((item) => {
+    const key = `${item.mediaType ?? "movie"}-${item.id}`;
+    if (known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  function scrollForward(element: HTMLDivElement, direction: number) {
     element.scrollBy({
       left: direction * element.clientWidth * 0.8,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
     });
   }
-  if (!items.length) return null;
+
+  useLayoutEffect(() => {
+    const element = rail.current;
+    if (!element) return;
+    const update = () => {
+      setAtStart(element.scrollLeft <= 1);
+      setAtEnd(
+        element.scrollWidth - element.clientWidth - element.scrollLeft <= 1,
+      );
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [items.length, extra.length]);
+
+  useEffect(() => {
+    if (!loadingMore && advanceAfterLoad.current) {
+      advanceAfterLoad.current = false;
+      const element = rail.current;
+      if (element && !pageError) scrollForward(element, 1);
+    }
+  }, [loadingMore, pageError, page]);
+
+  async function loadMore() {
+    if (!loadPage || !canLoad.current || pending.current) return;
+    pending.current = true;
+    setLoadingMore(true);
+    setPageError(false);
+    try {
+      // Popular movies can overlap weekly trending. Skip a few duplicate-only
+      // pages automatically, but bound each interaction to avoid request loops.
+      for (let attempt = 0; attempt < 3 && canLoad.current; attempt++) {
+        const requestedPage = nextPage.current;
+        const next = await loadPage(requestedPage);
+        if (next.page !== requestedPage) throw new Error("Página inesperada");
+        if (!mounted.current) return;
+        const additions = next.results.filter((item) => {
+          const key = `${item.mediaType ?? "movie"}-${item.id}`;
+          if (known.has(key)) return false;
+          known.add(key);
+          return true;
+        });
+        nextPage.current = next.page + 1;
+        canLoad.current = next.hasMore;
+        setPage(next.page);
+        setHasMore(next.hasMore);
+        if (additions.length) {
+          setExtra((previous) => [...previous, ...additions]);
+          break;
+        }
+      }
+    } catch {
+      if (mounted.current) setPageError(true);
+    } finally {
+      pending.current = false;
+      if (mounted.current) setLoadingMore(false);
+    }
+  }
+
+  function handleScroll() {
+    const element = rail.current;
+    if (!element) return;
+    const remaining =
+      element.scrollWidth - element.clientWidth - element.scrollLeft;
+    const forward = element.scrollLeft > lastScroll.current;
+    lastScroll.current = element.scrollLeft;
+    if (!forward) advanceAfterLoad.current = false;
+    setAtStart(element.scrollLeft <= 1);
+    setAtEnd(remaining <= 1);
+    if (
+      forward &&
+      remaining <= Math.max(320, element.clientWidth * 0.75) &&
+      !pageError
+    )
+      void loadMore();
+  }
+
+  function move(direction: number) {
+    const element = rail.current;
+    if (!element) return;
+    const remaining =
+      element.scrollWidth - element.clientWidth - element.scrollLeft;
+    if (direction < 0) advanceAfterLoad.current = false;
+    if (
+      direction > 0 &&
+      hasMore &&
+      remaining <= Math.max(320, element.clientWidth * 1.55)
+    ) {
+      if (remaining <= 1) advanceAfterLoad.current = true;
+      void loadMore();
+    }
+    scrollForward(element, direction);
+  }
+  if (!allItems.length && !hasMore) return null;
   return (
     <section className="mt-6" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
@@ -67,6 +193,7 @@ function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
             type="button"
             className="cinema-arrow cinema-rail-arrow"
             aria-label={`Anterior: ${title}`}
+            disabled={atStart}
             onClick={() => move(-1)}
           >
             <svg
@@ -88,6 +215,7 @@ function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
             type="button"
             className="cinema-arrow cinema-rail-arrow"
             aria-label={`Próximo: ${title}`}
+            disabled={atEnd && !hasMore}
             onClick={() => move(1)}
           >
             <svg
@@ -107,40 +235,62 @@ function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
           </button>
         </div>
       </div>
-      <div ref={rail} className="cinema-rail">
-        {items.map((item) => (
+      <div ref={rail} className="cinema-rail" onScroll={handleScroll}>
+        {allItems.map((item) => (
           <MediaCard
             key={`${item.mediaType ?? "movie"}-${item.id}`}
             item={item}
           />
         ))}
       </div>
+      {loadingMore && (
+        <p role="status" className="text-sm text-zinc-400">
+          Carregando mais títulos…
+        </p>
+      )}
+      {atEnd && hasMore && !loadingMore && !pageError && (
+        <button
+          type="button"
+          className="rounded-xl border border-white/20 px-3 py-2 text-sm"
+          onClick={() => void loadMore()}
+        >
+          Carregar mais
+        </button>
+      )}
+      {pageError && (
+        <div className="flex items-center gap-3 text-sm">
+          <p role="alert">Não foi possível carregar mais títulos.</p>
+          <button
+            type="button"
+            className="rounded-xl border border-white/20 px-3 py-2"
+            onClick={() => void loadMore()}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
     </section>
   );
 }
 
-export function CatalogPage({
-  email,
-  onLogout,
-  loggingOut,
-  logoutError,
-}: CatalogPageProps) {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [movies, setMovies] = useState<CatalogItem[]>([]);
-  const [series, setSeries] = useState<CatalogItem[]>([]);
+export function CatalogPage() {
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const submitted = (searchParams.get("q") ?? "").trim();
+  const [movies, setMovies] = useState<CatalogPageData>({
+    results: [],
+    page: 1,
+    hasMore: false,
+  });
+  const [series, setSeries] = useState<CatalogPageData>({
+    results: [],
+    page: 1,
+    hasMore: false,
+  });
   const [results, setResults] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
-  const searchButton = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (searchOpen) input.current?.focus();
-  }, [searchOpen]);
-
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -149,14 +299,15 @@ export function CatalogPage({
       ? catalogApi.smartSearch(submitted).then((items) => {
           if (active) setResults(items);
         })
-      : Promise.all([catalogApi.trending(), catalogApi.popularSeries()]).then(
-          ([films, shows]) => {
-            if (active) {
-              setMovies(films);
-              setSeries(shows);
-            }
-          },
-        );
+      : Promise.all([
+          catalogApi.movieRailPage(1),
+          catalogApi.popularSeriesPage(1),
+        ]).then(([films, shows]) => {
+          if (active) {
+            setMovies(films);
+            setSeries(shows);
+          }
+        });
     request
       .catch(() => {
         if (active)
@@ -168,157 +319,13 @@ export function CatalogPage({
     return () => {
       active = false;
     };
-  }, [submitted, retry]);
-
-  function closeSearch() {
-    setSearchOpen(false);
-    setQuery("");
-    setSubmitted("");
-    searchButton.current?.focus();
-  }
-
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = query.trim();
-    if (value.length < 2 || value.length > 100) return;
-    setSubmitted(value);
-    if (value === submitted) setRetry((previous) => previous + 1);
-  }
+  }, [submitted, retry, location.key]);
 
   return (
     <main className="mx-auto min-h-screen max-w-[1600px] px-4 py-4 pb-28 sm:px-8 md:pb-8">
       <a href="#catalog-content" className="skip-link">
         Pular para o conteúdo
       </a>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex w-full items-center justify-between gap-3 md:w-auto md:justify-start">
-          <Link
-            to="/"
-            onClick={closeSearch}
-            className="text-2xl font-bold text-emerald-400"
-          >
-            MovieMix
-          </Link>
-          <button
-            ref={searchButton}
-            type="button"
-            aria-label="Abrir busca"
-            aria-expanded={searchOpen}
-            aria-controls="catalog-search"
-            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-            className="cinema-arrow cinema-rail-arrow"
-          >
-            <svg
-              aria-hidden="true"
-              width="22"
-              height="22"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="10.5" cy="10.5" r="6.5" />
-              <path d="m16 16 5 5" />
-            </svg>
-          </button>
-        </div>
-        <span className="sr-only">Conectado como {email}</span>
-        <nav
-          aria-label="Navegação da conta"
-          className="hidden w-full flex-wrap items-center gap-2 md:flex md:w-auto md:gap-3"
-        >
-          <Link
-            to="/profile"
-            className="rounded-xl border border-sky-400/40 px-4 py-2 text-sm font-medium text-sky-300 hover:bg-white/10"
-          >
-            Meu perfil
-          </Link>
-          <Link
-            to="/ratings"
-            className="rounded-xl border border-amber-400/40 px-4 py-2 text-sm font-medium text-amber-300 hover:bg-white/10"
-          >
-            ★ Minhas avaliações
-          </Link>
-          <Link
-            to="/watching"
-            className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-white/10"
-          >
-            ◷ Acompanhamento
-          </Link>
-          <Link
-            to="/my-list"
-            className="rounded-xl border border-emerald-400/50 px-4 py-2 text-sm font-medium text-emerald-400 hover:bg-white/10"
-          >
-            ♥ Minha Lista
-          </Link>
-          <button
-            type="button"
-            onClick={() => void onLogout()}
-            disabled={loggingOut}
-            className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-60"
-          >
-            {loggingOut ? "Saindo..." : "Sair"}
-          </button>
-        </nav>
-      </header>
-      {logoutError && (
-        <p role="alert" className="mt-4 text-sm text-red-400">
-          {logoutError}
-        </p>
-      )}
-      {searchOpen && (
-        <form
-          id="catalog-search"
-          onSubmit={handleSearch}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") closeSearch();
-          }}
-          className="mt-4 flex flex-wrap items-center gap-2"
-        >
-          <label htmlFor="catalog-query" className="sr-only">
-            Buscar título
-          </label>
-          <input
-            ref={input}
-            id="catalog-query"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            minLength={2}
-            maxLength={100}
-            required
-            placeholder="Buscar filmes ou séries..."
-            className="min-w-0 flex-1 rounded-xl border border-white/20 bg-zinc-900 px-4 py-3"
-          />
-          <button
-            type="submit"
-            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-zinc-950"
-          >
-            Buscar
-          </button>
-          <button
-            type="button"
-            onClick={closeSearch}
-            className="cinema-arrow cinema-rail-arrow"
-            aria-label="Fechar busca"
-          >
-            <svg
-              aria-hidden="true"
-              focusable="false"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m6 6 12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </form>
-      )}
       <section
         id="catalog-content"
         tabIndex={-1}
@@ -353,11 +360,26 @@ export function CatalogPage({
           </>
         ) : (
           <>
-            <MediaRail title="Filmes em alta" items={movies} />
-            <MediaRail title="Séries populares" items={series} />
-            {!movies.length && !series.length && (
-              <p className="py-8 text-zinc-400">Nenhum resultado encontrado.</p>
-            )}
+            <MediaRail
+              title="Filmes em alta e populares"
+              items={movies.results}
+              initialPage={movies}
+              loadPage={catalogApi.movieRailPage}
+            />
+            <MediaRail
+              title="Séries populares"
+              items={series.results}
+              initialPage={series}
+              loadPage={catalogApi.popularSeriesPage}
+            />
+            {!movies.results.length &&
+              !series.results.length &&
+              !movies.hasMore &&
+              !series.hasMore && (
+                <p className="py-8 text-zinc-400">
+                  Nenhum resultado encontrado.
+                </p>
+              )}
           </>
         )}
       </section>

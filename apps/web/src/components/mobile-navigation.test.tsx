@@ -1,31 +1,41 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MobileNavigation } from "./MobileNavigation";
 
+afterEach(cleanup);
+
 describe("MobileNavigation", () => {
-  it("oferece cinco destinos acessíveis e indica a página atual", () => {
+  it("oferece três destinos e a ação de criação", () => {
     render(
-      <MemoryRouter initialEntries={["/ratings"]}>
+      <MemoryRouter initialEntries={["/lists/123"]}>
         <MobileNavigation />
       </MemoryRouter>,
     );
     const nav = screen.getByRole("navigation", {
       name: "Navegação principal mobile",
     });
-    expect(nav).toBeTruthy();
-    for (const name of [
-      "Explorar",
-      "Favoritos",
-      "Notas",
-      "Assistindo",
-      "Mais",
-    ]) {
-      expect(screen.getByRole("link", { name })).toBeTruthy();
-    }
     expect(
-      screen.getByRole("link", { name: "Notas" }).getAttribute("aria-current"),
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label")),
+    ).toEqual(["Início", "Listas", "Perfil"]);
+    expect(
+      within(nav).getByRole("button", { name: "Abrir menu de criação" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Listas" }).getAttribute("aria-current"),
     ).toBe("page");
+  });
+  it("destaca Perfil nas páginas de atividade", () => {
+    render(
+      <MemoryRouter initialEntries={["/ratings"]}>
+        <MobileNavigation />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Perfil" }).className).toContain(
+      "text-emerald-400",
+    );
   });
 });

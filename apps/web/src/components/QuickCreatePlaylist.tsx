@@ -62,7 +62,7 @@ export function QuickCreatePlaylist({ mobile = false }: { mobile?: boolean }) {
       <div
         className={
           mobile
-            ? "relative flex items-center justify-center"
+            ? "relative flex min-h-16 flex-col items-center justify-center gap-1 py-2"
             : "fixed bottom-8 right-8 z-40 hidden flex-col items-end gap-3 md:flex"
         }
       >
@@ -112,18 +112,22 @@ export function QuickCreatePlaylist({ mobile = false }: { mobile?: boolean }) {
             mobile ? "quick-create-mobile-menu" : "quick-create-desktop-menu"
           }
           onClick={() => setMenuOpen((value) => !value)}
-          className={`${mobile ? "h-12 w-12" : "h-14 w-14 shadow-xl"} flex shrink-0 items-center justify-center rounded-full bg-white text-zinc-950 transition-transform duration-200 hover:bg-emerald-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400`}
+          className={`${mobile ? "min-h-12 w-full flex-col gap-1 text-zinc-300" : "h-14 w-14 rounded-full bg-white text-zinc-950 shadow-xl"} flex shrink-0 items-center justify-center transition-transform duration-200 ${mobile ? "hover:text-emerald-400" : "hover:bg-emerald-300"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400`}
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
-            width="28"
-            height="28"
+            width={mobile ? 24 : 28}
+            height={mobile ? 24 : 28}
             fill="none"
             stroke="currentColor"
             strokeWidth="2.5"
             strokeLinecap="round"
-            className="block shrink-0"
+            className={
+              mobile
+                ? "block shrink-0 rounded-full bg-white p-0.5 text-zinc-950"
+                : "block shrink-0"
+            }
           >
             {menuOpen ? (
               <path d="M5 5l14 14M19 5L5 19" />
@@ -131,6 +135,11 @@ export function QuickCreatePlaylist({ mobile = false }: { mobile?: boolean }) {
               <path d="M12 5v14M5 12h14" />
             )}
           </svg>
+          {mobile && (
+            <span className="text-xs font-medium" aria-hidden="true">
+              Criar
+            </span>
+          )}
         </button>
       </div>
       {creating && (

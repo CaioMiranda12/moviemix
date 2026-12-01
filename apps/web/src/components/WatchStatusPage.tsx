@@ -1,6 +1,6 @@
 import { useDeleteConfirmation } from "./useDeleteConfirmation";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ListSearch } from "./ListSearch";
 import { ListSort } from "./ListSort";
 import { sortListItems, type ListSortKey } from "./list-sort-utils";
@@ -18,7 +18,20 @@ export function WatchStatusPage() {
   const location = useLocation();
   const { confirmDelete, confirmationDialog } = useDeleteConfirmation();
   const [items, setItems] = useState<WatchStatusItem[]>([]);
-  const [filter, setFilter] = useState<Filter>("ALL");
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status");
+  const filter: Filter =
+    status === "WANT_TO_WATCH" || status === "WATCHING" || status === "WATCHED"
+      ? status
+      : "ALL";
+  function setFilter(value: Filter) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === "ALL") next.delete("status");
+      else next.set("status", value);
+      return next;
+    });
+  }
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ListSortKey>("updated-newest");
@@ -91,14 +104,6 @@ export function WatchStatusPage() {
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-5 py-8 pb-28 sm:px-8 md:pb-8">
       {confirmationDialog}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <Link to="/" className="text-2xl font-bold text-emerald-400">
-          MovieMix
-        </Link>
-        <Link to="/" className="text-sm text-emerald-400 hover:underline">
-          ← Voltar ao catálogo
-        </Link>
-      </header>
       <section className="py-10">
         <h1 className="text-3xl font-bold">Meu acompanhamento</h1>
         <p className="mt-2 text-zinc-400">

@@ -111,14 +111,6 @@ export function PlaylistsPage() {
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-4 py-6 pb-28 sm:py-8 sm:px-8 md:pb-8">
       {confirmationDialog}
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <Link to="/" className="text-2xl font-bold text-emerald-400">
-          MovieMix
-        </Link>
-        <Link to="/" className="text-sm text-emerald-400 hover:underline">
-          ← Voltar ao catálogo
-        </Link>
-      </header>
       <h1 className="mb-2 text-3xl font-bold">Minhas listas</h1>
       <p className="mb-8 text-zinc-400">
         Organize suas coleções pessoais e adicione filmes e séries.
