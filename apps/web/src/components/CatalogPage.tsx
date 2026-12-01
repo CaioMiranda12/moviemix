@@ -65,19 +65,45 @@ function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
         <div className="flex gap-2">
           <button
             type="button"
-            className="cinema-arrow"
+            className="cinema-arrow cinema-rail-arrow"
             aria-label={`Anterior: ${title}`}
             onClick={() => move(-1)}
           >
-            ‹
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m15 5-7 7 7 7" />
+            </svg>
           </button>
           <button
             type="button"
-            className="cinema-arrow"
+            className="cinema-arrow cinema-rail-arrow"
             aria-label={`Próximo: ${title}`}
             onClick={() => move(1)}
           >
-            ›
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 5 7 7-7 7" />
+            </svg>
           </button>
         </div>
       </div>
@@ -165,7 +191,7 @@ export function CatalogPage({
         Pular para o conteúdo
       </a>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center justify-between gap-3 md:w-auto md:justify-start">
           <Link
             to="/"
             onClick={closeSearch}
@@ -180,7 +206,7 @@ export function CatalogPage({
             aria-expanded={searchOpen}
             aria-controls="catalog-search"
             onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-            className="cinema-arrow"
+            className="cinema-arrow cinema-rail-arrow"
           >
             <svg
               aria-hidden="true"
@@ -273,10 +299,23 @@ export function CatalogPage({
           <button
             type="button"
             onClick={closeSearch}
-            className="cinema-arrow"
+            className="cinema-arrow cinema-rail-arrow"
             aria-label="Fechar busca"
           >
-            ×
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
           </button>
         </form>
       )}

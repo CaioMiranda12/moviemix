@@ -80,6 +80,7 @@ export interface CatalogSearchResult {
   posterPath: string | null;
   releaseDate: string;
   voteAverage: number;
+  originalTitle?: string;
   voteCount?: number;
   popularity?: number;
 }
@@ -89,6 +90,8 @@ interface TmdbSearchItem {
   id: number;
   title?: string;
   name?: string;
+  original_title?: string;
+  original_name?: string;
   overview: string;
   poster_path: string | null;
   release_date?: string;
@@ -143,6 +146,13 @@ export function makeSearchCatalog(
             ? (item.release_date ?? "")
             : (item.first_air_date ?? ""),
         voteAverage: item.vote_average,
+        ...((mediaType === "movie" ? item.original_title : item.original_name)
+          ? {
+              originalTitle: (mediaType === "movie"
+                ? item.original_title
+                : item.original_name)!,
+            }
+          : {}),
         ...(typeof item.vote_count === "number"
           ? { voteCount: item.vote_count }
           : {}),

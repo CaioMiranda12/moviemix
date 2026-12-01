@@ -5,6 +5,7 @@ import {
   type GetCatalogDetails,
   type GetTrendingMovies,
   type SearchCatalog,
+  type CatalogSearchResult,
   type CatalogMediaType,
   type DiscoverByGenre,
   type FilterCatalog,
@@ -59,14 +60,48 @@ export function registerCatalogRoutes(
             searchCatalog(query, "tv"),
           ]);
           const today = new Date().toISOString().slice(0, 10);
+          const normalize = (value: string) =>
+            value
+              .normalize("NFD")
+              .replace(/\p{M}/gu, "")
+              .toLowerCase()
+              .replace(/[^\p{L}\p{N}]+/gu, " ")
+              .trim()
+              .replace(/\s+/g, " ");
+          const normalizedQuery = normalize(query);
+          const relevance = (item: CatalogSearchResult) => {
+            const titles = [item.title, item.originalTitle ?? ""].map(
+              normalize,
+            );
+            if (!normalizedQuery) return 0;
+            if (titles.includes(normalizedQuery)) return 2;
+            if (titles.some((title) => title.startsWith(normalizedQuery + " ")))
+              return 1;
+            return 0;
+          };
+          // Logarithmic signals keep blockbuster popularity and vote counts
+          // from overwhelming the title match, while demoting obscure matches.
+          const score = (item: CatalogSearchResult) =>
+            (relevance(item) === 2 ? 30 : relevance(item) === 1 ? 20 : 0) +
+            12 * Math.log10(1 + Math.max(0, item.popularity ?? 0)) +
+            8 * Math.log10(1 + Math.max(0, item.voteCount ?? 0));
           const seen = new Set<string>();
           const results = [...movies, ...series]
             .filter(
               (item) =>
-                (item.voteCount ?? -1) >= 10000 ||
-                (item.voteCount === 0 && item.releaseDate > today),
+                relevance(item) === 2 ||
+                (item.voteCount ?? -1) >=
+                  (item.mediaType === "movie" ? 1000 : 500) ||
+                (item.voteCount === 0 &&
+                  /^\d{4}-\d{2}-\d{2}$/.test(item.releaseDate) &&
+                  item.releaseDate > today),
             )
-            .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+            .sort(
+              (a, b) =>
+                score(b) - score(a) ||
+                relevance(b) - relevance(a) ||
+                (b.popularity ?? 0) - (a.popularity ?? 0),
+            )
             .filter((item) => {
               const key = `${item.mediaType}-${item.id}`;
               if (seen.has(key)) return false;
