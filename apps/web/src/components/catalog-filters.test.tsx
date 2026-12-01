@@ -1,9 +1,27 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { AppHeader } from "./AppHeader";
 import { CatalogPage } from "./CatalogPage";
 import { catalogApi } from "../lib/catalog-api";
+
+function CatalogWithHeader() {
+  const location = useLocation();
+  return (
+    <>
+      <AppHeader
+        email="teste@example.com"
+        pathname={location.pathname}
+        search={location.search}
+        onLogout={vi.fn()}
+        loggingOut={false}
+        logoutError=""
+      />
+      <CatalogPage />
+    </>
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -13,20 +31,23 @@ afterEach(() => {
 function mount() {
   render(
     <MemoryRouter>
-      <CatalogPage
-        email="teste@example.com"
-        onLogout={vi.fn()}
-        loggingOut={false}
-        logoutError=""
-      />
+      <CatalogWithHeader />
     </MemoryRouter>,
   );
 }
 
 describe("busca simplificada", () => {
   it("abre a busca pela lupa sem filtros nem seletor de tipo", async () => {
-    vi.spyOn(catalogApi, "trending").mockResolvedValue([]);
-    vi.spyOn(catalogApi, "popularSeries").mockResolvedValue([]);
+    vi.spyOn(catalogApi, "movieRailPage").mockResolvedValue({
+      results: [],
+      page: 1,
+      hasMore: false,
+    });
+    vi.spyOn(catalogApi, "popularSeriesPage").mockResolvedValue({
+      results: [],
+      page: 1,
+      hasMore: false,
+    });
     const search = vi.spyOn(catalogApi, "smartSearch").mockResolvedValue([]);
     mount();
     await screen.findByText("Nenhum resultado encontrado.");

@@ -78,6 +78,18 @@ async function fetchCatalog(path: string): Promise<CatalogItem[]> {
 
 export const catalogApi = {
   trending: () => getCatalog("/trending"),
+  // Weekly trending does not document pagination. Preserve it as the first
+  // batch, then extend the same rail with paginated popular movies.
+  movieRailPage: async (page: number): Promise<CatalogPage> => {
+    if (page === 1) {
+      return { results: await getCatalog("/trending"), page, hasMore: true };
+    }
+    const next = await getPage(`/filter-page?type=movie&page=${page - 1}`);
+    if (next.page !== page - 1) throw new Error("Página inesperada.");
+    return { results: next.results, page, hasMore: next.hasMore };
+  },
+  popularSeriesPage: (page: number) =>
+    getPage(`/filter-page?type=tv&page=${page}`),
   smartSearch: (query: string) =>
     getCatalog(`/search?${new URLSearchParams({ q: query, type: "all" })}`),
   popularSeries: () =>

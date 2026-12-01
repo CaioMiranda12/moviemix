@@ -222,3 +222,23 @@ a {
     transform: none;
   }
 }
+
+.header-favorite-active {
+  color: #6ee7b7;
+  border-color: #34d399;
+  box-shadow: 0 0 16px #34d39940;
+}
+.header-favorite-active svg {
+  fill: currentColor;
+}
+
+/* O início e o fim dos trilhos não permitem navegação além dos limites. */
+.cinema-rail-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+  color: #a1a1aa;
+  border-color: #ffffff20;
+  background: #ffffff0d;
+}
