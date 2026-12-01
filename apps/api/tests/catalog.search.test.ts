@@ -138,3 +138,49 @@ describe("TMDB search client", () => {
     ).rejects.toBeInstanceOf(TmdbUnavailableError);
   });
 });
+
+describe("busca unificada", () => {
+  it("ordena por popularidade, aceita 10000 votos ou lançamento futuro sem votos", async () => {
+    const unified = buildApp({
+      searchCatalog: async (_, type) =>
+        type === "movie"
+          ? [
+              { ...result, voteCount: 10000, popularity: 20 },
+              { ...result, id: 2, voteCount: 9999, popularity: 100 },
+              {
+                ...result,
+                id: 3,
+                voteCount: 0,
+                releaseDate: "2000-01-01",
+                popularity: 90,
+              },
+              {
+                ...result,
+                id: 4,
+                voteCount: 0,
+                releaseDate: "2999-01-01",
+                popularity: 10,
+              },
+              { ...result, id: 5, popularity: 200 },
+            ]
+          : [{ ...result, mediaType: "tv", voteCount: 20000, popularity: 30 }],
+    });
+    try {
+      const response = await unified.inject({
+        method: "GET",
+        url: "/catalog/search?q=exemplo&type=all",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(
+        response
+          .json()
+          .results.map(
+            (item: { mediaType: string; id: number }) =>
+              `${item.mediaType}-${item.id}`,
+          ),
+      ).toEqual(["tv-42", "movie-42", "movie-4"]);
+    } finally {
+      await unified.close();
+    }
+  });
+});

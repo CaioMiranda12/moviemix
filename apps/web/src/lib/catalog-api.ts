@@ -78,6 +78,10 @@ async function fetchCatalog(path: string): Promise<CatalogItem[]> {
 
 export const catalogApi = {
   trending: () => getCatalog("/trending"),
+  smartSearch: (query: string) =>
+    getCatalog(`/search?${new URLSearchParams({ q: query, type: "all" })}`),
+  popularSeries: () =>
+    getPage("/filter-page?type=tv&page=1").then((data) => data.results),
   filterPage: (
     filters: {
       type: MediaType;

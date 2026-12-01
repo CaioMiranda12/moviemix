@@ -18,6 +18,7 @@ afterEach(() => {
 
 describe("acessibilidade e recuperação do catálogo", () => {
   it("oferece atalho para o conteúdo e navegação identificada", async () => {
+    vi.spyOn(catalogApi, "popularSeries").mockResolvedValue([]);
     vi.spyOn(catalogApi, "trending").mockResolvedValue([]);
     render(
       <MemoryRouter>
@@ -39,6 +40,7 @@ describe("acessibilidade e recuperação do catálogo", () => {
   });
 
   it("permite repetir a busca do catálogo após uma falha", async () => {
+    vi.spyOn(catalogApi, "popularSeries").mockResolvedValue([]);
     const trending = vi
       .spyOn(catalogApi, "trending")
       .mockRejectedValueOnce(new Error("Indisponível"))

@@ -45,7 +45,7 @@ export function registerCatalogRoutes(
         !query ||
         query.length < 2 ||
         query.length > 100 ||
-        !["movie", "tv"].includes(type)
+        !["movie", "tv", "all"].includes(type)
       ) {
         return reply.code(400).send({ error: "Invalid search parameters" });
       }
@@ -53,6 +53,28 @@ export function registerCatalogRoutes(
         return reply.code(503).send({ error: "TMDB not configured" });
       }
       try {
+        if (type === "all") {
+          const [movies, series] = await Promise.all([
+            searchCatalog(query, "movie"),
+            searchCatalog(query, "tv"),
+          ]);
+          const today = new Date().toISOString().slice(0, 10);
+          const seen = new Set<string>();
+          const results = [...movies, ...series]
+            .filter(
+              (item) =>
+                (item.voteCount ?? -1) >= 10000 ||
+                (item.voteCount === 0 && item.releaseDate > today),
+            )
+            .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+            .filter((item) => {
+              const key = `${item.mediaType}-${item.id}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            });
+          return { results };
+        }
         return {
           results: await searchCatalog(query, type as CatalogMediaType),
         };

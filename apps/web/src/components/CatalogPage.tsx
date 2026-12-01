@@ -1,34 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import {
-  catalogApi,
-  type CatalogItem,
-  type MediaType,
-} from "../lib/catalog-api";
-
-const GENRES: Record<MediaType, { id: number; name: string }[]> = {
-  movie: [
-    { id: 28, name: "Ação" },
-    { id: 12, name: "Aventura" },
-    { id: 35, name: "Comédia" },
-    { id: 18, name: "Drama" },
-    { id: 27, name: "Terror" },
-    { id: 878, name: "Ficção científica" },
-    { id: 16, name: "Animação" },
-    { id: 53, name: "Suspense" },
-    { id: 10749, name: "Romance" },
-  ],
-  tv: [
-    { id: 10759, name: "Ação e aventura" },
-    { id: 35, name: "Comédia" },
-    { id: 18, name: "Drama" },
-    { id: 80, name: "Crime" },
-    { id: 9648, name: "Mistério" },
-    { id: 10765, name: "Ficção científica e fantasia" },
-    { id: 16, name: "Animação" },
-    { id: 99, name: "Documentário" },
-  ],
-};
+import { catalogApi, type CatalogItem } from "../lib/catalog-api";
 
 type CatalogPageProps = {
   email: string;
@@ -37,46 +9,87 @@ type CatalogPageProps = {
   logoutError: string;
 };
 
-function MovieCard({ item }: { item: CatalogItem }) {
+function MediaCard({ item }: { item: CatalogItem }) {
   const location = useLocation();
-  const posterUrl = item.posterPath
-    ? `https://image.tmdb.org/t/p/w342${item.posterPath}`
-    : null;
-  const year = item.releaseDate?.slice(0, 4);
-
   return (
-    <article className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-      <Link
-        to={`/${item.mediaType ?? "movie"}/${item.id}`}
-        state={{ backgroundLocation: location }}
-        className="block h-full hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-emerald-400"
-        aria-label={`Ver detalhes de ${item.title}`}
-      >
-        <div className="aspect-[2/3] bg-zinc-800">
-          {posterUrl ? (
-            <img
-              src={posterUrl}
-              alt={`Pôster de ${item.title}`}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-4 text-center text-sm text-zinc-400">
-              Pôster indisponível
-            </div>
-          )}
+    <Link
+      to={`/${item.mediaType ?? "movie"}/${item.id}`}
+      state={{ backgroundLocation: location }}
+      className="cinema-card"
+      aria-label={`Ver detalhes de ${item.title}`}
+    >
+      {item.posterPath ? (
+        <img
+          src={`https://image.tmdb.org/t/p/w342${item.posterPath}`}
+          alt=""
+          loading="lazy"
+          width={342}
+          height={513}
+        />
+      ) : (
+        <span aria-hidden="true" className="cinema-placeholder">
+          Pôster indisponível
+        </span>
+      )}
+      <div className="cinema-card-info">
+        <span className="text-xs text-emerald-300">
+          {item.mediaType === "tv" ? "Série" : "Filme"}
+        </span>
+        <h3 className="line-clamp-2 font-semibold">{item.title}</h3>
+        <p className="text-xs text-zinc-300">
+          {item.releaseDate?.slice(0, 4) || "Sem data"} · ★{" "}
+          {item.voteAverage.toFixed(1)}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+function MediaRail({ title, items }: { title: string; items: CatalogItem[] }) {
+  const rail = useRef<HTMLDivElement>(null);
+  function move(direction: number) {
+    const element = rail.current;
+    if (!element) return;
+    element.scrollBy({
+      left: direction * element.clientWidth * 0.8,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
+  if (!items.length) return null;
+  return (
+    <section className="mt-6" aria-label={title}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold sm:text-2xl">{title}</h2>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="cinema-arrow"
+            aria-label={`Anterior: ${title}`}
+            onClick={() => move(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="cinema-arrow"
+            aria-label={`Próximo: ${title}`}
+            onClick={() => move(1)}
+          >
+            ›
+          </button>
         </div>
-        <div className="space-y-2 p-4">
-          <h3 className="line-clamp-2 font-semibold">{item.title}</h3>
-          <p className="text-xs text-zinc-400">
-            {year || "Data não informada"} · Nota {item.voteAverage.toFixed(1)}
-          </p>
-          <p className="line-clamp-3 text-sm text-zinc-400">
-            {item.overview || "Sinopse indisponível."}
-          </p>
-        </div>
-      </Link>
-    </article>
+      </div>
+      <div ref={rail} className="cinema-rail">
+        {items.map((item) => (
+          <MediaCard
+            key={`${item.mediaType ?? "movie"}-${item.id}`}
+            item={item}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -86,156 +99,104 @@ export function CatalogPage({
   loggingOut,
   logoutError,
 }: CatalogPageProps) {
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [mediaType, setMediaType] = useState<MediaType>("movie");
-  const [year, setYear] = useState("");
-  const [minRating, setMinRating] = useState("");
-  const [selectedGenre, setSelectedGenre] = useState<number | null>(null);
-  const [filters, setFilters] = useState<{
-    type: MediaType;
-    query?: string;
-    genre?: number;
-    year?: number;
-    minRating?: number;
-  } | null>(null);
-  const [search, setSearch] = useState<{
-    query: string;
-    type: MediaType;
-  } | null>(null);
-  const [discovery, setDiscovery] = useState<{
-    type: MediaType;
-    genreId: number;
-    genreName: string;
-  } | null>(null);
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [submitted, setSubmitted] = useState("");
+  const [movies, setMovies] = useState<CatalogItem[]>([]);
+  const [series, setSeries] = useState<CatalogItem[]>([]);
+  const [results, setResults] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) input.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     let active = true;
-    const incremental = page > 1 && Boolean(filters || discovery);
-    if (incremental) setLoadingMore(true);
-    else {
-      setLoading(true);
-      setItems([]);
-      setHasMore(false);
-    }
-    setMoreError("");
+    setLoading(true);
     setError("");
-
-    const request = filters
-      ? catalogApi.filterPage(filters, page)
-      : discovery
-        ? catalogApi.filterPage(
-            { type: discovery.type, genre: discovery.genreId },
-            page,
-          )
-        : search
-          ? catalogApi
-              .search(search.query, search.type)
-              .then((results) => ({ results, page: 1, hasMore: false }))
-          : catalogApi
-              .trending()
-              .then((results) => ({ results, page: 1, hasMore: false }));
-
+    const request = submitted
+      ? catalogApi.smartSearch(submitted).then((items) => {
+          if (active) setResults(items);
+        })
+      : Promise.all([catalogApi.trending(), catalogApi.popularSeries()]).then(
+          ([films, shows]) => {
+            if (active) {
+              setMovies(films);
+              setSeries(shows);
+            }
+          },
+        );
     request
-      .then((result) => {
-        if (!active) return;
-        setItems((previous) => {
-          if (!incremental) return result.results;
-          const seen = new Set(
-            previous.map((item) => `${item.mediaType ?? "movie"}-${item.id}`),
-          );
-          return [
-            ...previous,
-            ...result.results.filter((item) => {
-              const key = `${item.mediaType ?? "movie"}-${item.id}`;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            }),
-          ];
-        });
-        setHasMore(result.hasMore);
-      })
       .catch(() => {
-        if (!active) return;
-        if (incremental)
-          setMoreError("Não foi possível carregar mais resultados.");
-        else setError("Não foi possível carregar o catálogo. Tente novamente.");
+        if (active)
+          setError("Não foi possível carregar o catálogo. Tente novamente.");
       })
       .finally(() => {
-        if (!active) return;
-        setLoading(false);
-        setLoadingMore(false);
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [search, discovery, filters, page, retry]);
+  }, [submitted, retry]);
 
-  function resetPagination() {
-    setPage(1);
-    setHasMore(false);
-    setMoreError("");
+  function closeSearch() {
+    setSearchOpen(false);
+    setQuery("");
+    setSubmitted("");
+    searchButton.current?.focus();
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmed = query.trim();
-    if (trimmed && (trimmed.length < 2 || trimmed.length > 100)) return;
-    if (year && !/^(18[7-9]\d|19\d{2}|20\d{2}|2100)$/.test(year)) return;
-    const next = {
-      type: mediaType,
-      query: trimmed || undefined,
-      genre: selectedGenre ?? undefined,
-      year: year ? Number(year) : undefined,
-      minRating: minRating ? Number(minRating) : undefined,
-    };
-    if (JSON.stringify(filters) === JSON.stringify(next) && !error) return;
-    resetPagination();
-    setSearch(null);
-    setDiscovery(null);
-    setFilters(next);
-  }
-
-  function clearFilters() {
-    resetPagination();
-    setSelectedGenre(null);
-    setYear("");
-    setMinRating("");
-    setDiscovery(null);
-    setSearch(null);
-    const trimmed = query.trim();
-    setFilters({ type: mediaType, query: trimmed || undefined });
-  }
-
-  function showTrending() {
-    resetPagination();
-    setQuery("");
-    setYear("");
-    setMinRating("");
-    setSelectedGenre(null);
-    setSearch(null);
-    setDiscovery(null);
-    setFilters(null);
+    const value = query.trim();
+    if (value.length < 2 || value.length > 100) return;
+    setSubmitted(value);
+    if (value === submitted) setRetry((previous) => previous + 1);
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-4 py-6 pb-28 sm:px-8 sm:py-8 md:pb-8">
+    <main className="mx-auto min-h-screen max-w-[1600px] px-4 py-4 pb-28 sm:px-8 md:pb-8">
       <a href="#catalog-content" className="skip-link">
         Pular para o conteúdo
       </a>
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <p className="text-2xl font-bold text-emerald-400">MovieMix</p>
-          <p className="mt-1 text-xs text-zinc-400">Conectado como {email}</p>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/"
+            onClick={closeSearch}
+            className="text-2xl font-bold text-emerald-400"
+          >
+            MovieMix
+          </Link>
+          <button
+            ref={searchButton}
+            type="button"
+            aria-label="Abrir busca"
+            aria-expanded={searchOpen}
+            aria-controls="catalog-search"
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            className="cinema-arrow"
+          >
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 5 5" />
+            </svg>
+          </button>
         </div>
+        <span className="sr-only">Conectado como {email}</span>
         <nav
           aria-label="Navegação da conta"
           className="hidden w-full flex-wrap items-center gap-2 md:flex md:w-auto md:gap-3"
@@ -274,296 +235,93 @@ export function CatalogPage({
           </button>
         </nav>
       </header>
-
       {logoutError && (
         <p role="alert" className="mt-4 text-sm text-red-400">
           {logoutError}
         </p>
       )}
-
-      <section id="catalog-content" tabIndex={-1} className="py-8 sm:py-10">
-        <h1 className="text-3xl font-bold sm:text-4xl">
-          Descubra sua próxima história
-        </h1>
-        <p className="mt-3 text-zinc-400">
-          Explore filmes em alta ou busque filmes e séries.
-        </p>
-
+      {searchOpen && (
         <form
+          id="catalog-search"
           onSubmit={handleSearch}
-          className="mt-7 flex flex-col gap-3 sm:flex-row"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeSearch();
+          }}
+          className="mt-4 flex flex-wrap items-center gap-2"
         >
           <label htmlFor="catalog-query" className="sr-only">
             Buscar título
           </label>
           <input
+            ref={input}
             id="catalog-query"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             minLength={2}
             maxLength={100}
+            required
             placeholder="Buscar filmes ou séries..."
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-zinc-900 px-4 py-3 outline-none focus:border-emerald-400"
+            className="min-w-0 flex-1 rounded-xl border border-white/20 bg-zinc-900 px-4 py-3"
           />
-          <label htmlFor="catalog-type" className="sr-only">
-            Tipo de conteúdo
-          </label>
-          <select
-            id="catalog-type"
-            value={mediaType}
-            onChange={(event) => {
-              setMediaType(event.target.value as MediaType);
-              setSelectedGenre(null);
-            }}
-            className="rounded-xl border border-white/15 bg-zinc-900 px-4 py-3"
-          >
-            <option value="movie">Filmes</option>
-            <option value="tv">Séries</option>
-          </select>
           <button
             type="submit"
-            disabled={loading}
-            className="rounded-xl bg-emerald-500 px-6 py-3 font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-60"
+            className="rounded-xl bg-emerald-400 px-4 py-3 font-semibold text-zinc-950"
           >
             Buscar
           </button>
-        </form>
-        <div
-          className="mt-4 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap"
-          aria-label="Filtros avançados"
-        >
-          <div>
-            <label
-              htmlFor="catalog-year"
-              className="mb-1 block text-sm text-zinc-300"
-            >
-              Ano
-            </label>
-            <input
-              id="catalog-year"
-              type="number"
-              min="1870"
-              max="2100"
-              placeholder="Todos"
-              value={year}
-              onChange={(event) => setYear(event.target.value)}
-              className="w-full min-w-32 rounded-xl border border-white/15 bg-zinc-900 px-4 py-2 sm:w-32"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="catalog-rating"
-              className="mb-1 block text-sm text-zinc-300"
-            >
-              Nota mínima TMDB
-            </label>
-            <select
-              id="catalog-rating"
-              value={minRating}
-              onChange={(event) => setMinRating(event.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-zinc-900 px-4 py-2 sm:w-auto"
-            >
-              <option value="">Qualquer nota</option>
-              {[5, 6, 7, 8, 9].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating}+
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        {(selectedGenre !== null || year !== "" || minRating !== "") && (
           <button
             type="button"
-            onClick={clearFilters}
-            className="mt-4 rounded-xl border border-white/20 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-emerald-400"
+            onClick={closeSearch}
+            className="cinema-arrow"
+            aria-label="Fechar busca"
           >
-            Limpar filtros
+            ×
           </button>
-        )}
-        <div className="mt-8 space-y-3" aria-label="Explorar por gênero">
-          <h2 className="text-lg font-semibold">Explorar por gênero</h2>
-          <p className="text-sm text-zinc-400">
-            Selecione um gênero para descobrir novos títulos.
-          </p>
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label="Gêneros disponíveis"
-          >
-            {GENRES[mediaType].map((genre) => (
-              <button
-                key={`${mediaType}-${genre.id}`}
-                type="button"
-                aria-pressed={selectedGenre === genre.id}
-                onClick={() => {
-                  const nextGenre =
-                    selectedGenre === genre.id ? null : genre.id;
-                  resetPagination();
-                  setSelectedGenre(nextGenre);
-                  setSearch(null);
-                  if (query.trim() || year || minRating) {
-                    setDiscovery(null);
-                    setFilters({
-                      type: mediaType,
-                      query: query.trim() || undefined,
-                      genre: nextGenre ?? undefined,
-                      year: year ? Number(year) : undefined,
-                      minRating: minRating ? Number(minRating) : undefined,
-                    });
-                  } else if (nextGenre !== null) {
-                    setFilters(null);
-                    setDiscovery({
-                      type: mediaType,
-                      genreId: nextGenre,
-                      genreName: genre.name,
-                    });
-                  } else {
-                    setFilters(null);
-                    setDiscovery(null);
-                  }
-                }}
-                className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${selectedGenre === genre.id ? "border-emerald-400 bg-emerald-500 text-zinc-950" : "border-white/20 text-zinc-200 hover:bg-white/10"}`}
-              >
-                {genre.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section aria-live="polite" className="pb-16">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold sm:text-2xl">
-            {filters
-              ? `Resultados filtrados${filters.query ? ` para “${filters.query}”` : ""}`
-              : discovery
-                ? `${discovery.type === "movie" ? "Filmes" : "Séries"} · ${discovery.genreName}`
-                : search
-                  ? `Resultados para “${search.query}”`
-                  : "Filmes em alta na semana"}
-          </h2>
-          {(search || discovery || filters) && (
-            <button
-              type="button"
-              onClick={showTrending}
-              className="text-sm font-medium text-emerald-400 hover:underline"
-            >
-              Voltar aos destaques
-            </button>
-          )}
-        </div>
-
+        </form>
+      )}
+      <section
+        id="catalog-content"
+        tabIndex={-1}
+        className="py-2"
+        aria-busy={loading}
+      >
+        <h1 className="sr-only">Catálogo de filmes e séries</h1>
         {loading ? (
-          <div
-            role="status"
-            aria-label="Carregando catálogo"
-            className="space-y-4"
-          >
-            <span className="sr-only">Carregando catálogo...</span>
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-            >
-              {Array.from({ length: 10 }, (_, index) => (
-                <div
-                  key={index}
-                  className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-white/5"
-                >
-                  <div className="aspect-[2/3] bg-zinc-800" />
-                  <div className="space-y-3 p-4">
-                    <div className="h-4 w-4/5 rounded bg-zinc-700" />
-                    <div className="h-3 w-2/3 rounded bg-zinc-800" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <p role="status" className="py-8 text-zinc-400">
+            Carregando...
+          </p>
         ) : error ? (
-          <div className="space-y-3">
-            <p role="alert" className="text-red-400">
-              {error}
-            </p>
+          <div className="py-8">
+            <p role="alert">{error}</p>
             <button
               type="button"
-              onClick={() => setRetry((value) => value + 1)}
-              className="rounded-xl border border-white/20 px-4 py-2 text-sm font-medium hover:bg-white/10"
+              className="mt-3 rounded-xl border border-white/20 px-4 py-2"
+              onClick={() => setRetry((previous) => previous + 1)}
             >
               Tentar novamente
             </button>
           </div>
-        ) : items.length === 0 && !hasMore ? (
-          <div
-            role="status"
-            className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center"
-          >
-            <p className="font-semibold">Nenhum resultado encontrado.</p>
-            <p className="mt-2 text-sm text-zinc-400">
-              Experimente outro termo, remova um filtro ou volte aos destaques.
-            </p>
-            <button
-              type="button"
-              onClick={showTrending}
-              className="mt-4 rounded-xl border border-emerald-400/50 px-4 py-2 font-medium text-emerald-400 hover:bg-white/10"
-            >
-              Ver destaques
-            </button>
-          </div>
+        ) : submitted ? (
+          <>
+            <MediaRail
+              title={`Resultados para “${submitted}”`}
+              items={results}
+            />
+            {!results.length && (
+              <p className="py-8 text-zinc-400">Nenhum resultado encontrado.</p>
+            )}
+          </>
         ) : (
-          <div className="space-y-6">
-            {items.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {items.map((item) => (
-                  <MovieCard
-                    key={`${item.mediaType ?? "movie"}-${item.id}`}
-                    item={item}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-zinc-400">
-                Nenhum título nesta página. Você pode continuar buscando.
-              </p>
+          <>
+            <MediaRail title="Filmes em alta" items={movies} />
+            <MediaRail title="Séries populares" items={series} />
+            {!movies.length && !series.length && (
+              <p className="py-8 text-zinc-400">Nenhum resultado encontrado.</p>
             )}
-            {moreError && (
-              <p role="alert" className="text-red-400">
-                {moreError}
-              </p>
-            )}
-            {(filters || discovery) && (hasMore || moreError) && (
-              <button
-                type="button"
-                disabled={loadingMore}
-                onClick={() =>
-                  moreError
-                    ? setRetry((value) => value + 1)
-                    : setPage((value) => value + 1)
-                }
-                className="rounded-xl border border-emerald-400/50 px-5 py-3 font-medium text-emerald-400 hover:bg-white/10 disabled:opacity-60"
-              >
-                {loadingMore
-                  ? "Carregando mais..."
-                  : moreError
-                    ? "Tentar carregar novamente"
-                    : "Carregar mais"}
-              </button>
-            )}
-            {(filters || discovery) &&
-              !hasMore &&
-              !moreError &&
-              items.length > 0 && (
-                <p className="text-sm text-zinc-400">
-                  Você chegou ao fim dos resultados.
-                </p>
-              )}
-          </div>
+          </>
         )}
       </section>
-      <footer className="border-t border-white/10 py-6 text-center text-xs text-zinc-500">
-        Dados fornecidos por TMDB. Este produto não é endossado ou certificado
-        pela TMDB.
-      </footer>
     </main>
   );
 }
