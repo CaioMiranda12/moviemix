@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   getCatalogDetails,
   type CatalogDetails,
   type MediaType,
 } from "../lib/catalog-api";
-import { playlistsApi, type Playlist } from "../lib/playlists-api";
+import { PlaylistPickerModal } from "./PlaylistPickerModal";
 import { FavoriteButton } from "./FavoriteButton";
+import { RatingControl } from "./RatingControl";
+import { WatchStatusControl } from "./WatchStatusControl";
 
 export function MediaDetailsModal() {
   const { mediaType, id } = useParams();
@@ -14,10 +16,7 @@ export function MediaDetailsModal() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [details, setDetails] = useState<CatalogDetails | null>(null);
   const [error, setError] = useState("");
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
-  const [selected, setSelected] = useState("");
-  const [newName, setNewName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [message, setMessage] = useState("");
   const close = () => navigate(-1);
 
@@ -46,42 +45,10 @@ export function MediaDetailsModal() {
       .catch(() => {
         if (active) setError("Não foi possível carregar os detalhes.");
       });
-    playlistsApi
-      .list()
-      .then((result) => {
-        if (active) setPlaylists(result);
-      })
-      .catch(() => {
-        if (active) setMessage("Não foi possível carregar suas listas.");
-      });
     return () => {
       active = false;
     };
   }, [mediaType, id]);
-
-  async function addToPlaylist(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!details || busy) return;
-    const name = newName.trim();
-    if (!selected && (!name || name.length > 100)) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const playlistId = selected || (await playlistsApi.create(name)).id;
-      await playlistsApi.addItem(playlistId, details.mediaType, details.id);
-      setMessage("Título adicionado à playlist!");
-      setNewName("");
-      if (!selected) setPlaylists(await playlistsApi.list());
-    } catch (reason) {
-      setMessage(
-        reason instanceof Error
-          ? reason.message
-          : "Não foi possível adicionar à playlist.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <dialog
@@ -89,7 +56,7 @@ export function MediaDetailsModal() {
       aria-label="Detalhes do título"
       onCancel={(event) => {
         event.preventDefault();
-        close();
+        if (!pickerOpen) close();
       }}
       onClick={(event) => {
         if (event.target === dialogRef.current) close();
@@ -139,7 +106,7 @@ export function MediaDetailsModal() {
                 {details.title}
               </h2>
               <p className="mt-3 text-sm text-zinc-400">
-                {details.releaseDate || "Data não informada"} · Nota{" "}
+                {details.releaseDate || "Data não informada"} · Nota TMDB{" "}
                 {details.voteAverage.toFixed(1)} / 10
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -155,54 +122,62 @@ export function MediaDetailsModal() {
               <FavoriteButton mediaType={details.mediaType} id={details.id} />
             </div>
           </div>
+          <div className="mt-6 rounded-2xl border border-white/10 bg-gradient-to-br from-zinc-900 to-zinc-950 p-4 shadow-lg sm:p-5">
+            <RatingControl
+              key={`rating-${details.mediaType}-${details.id}`}
+              mediaType={details.mediaType}
+              id={details.id}
+            />
+            <WatchStatusControl
+              key={`watch-${details.mediaType}-${details.id}`}
+              mediaType={details.mediaType}
+              id={details.id}
+            />
+          </div>
           <h3 className="mt-7 text-lg font-semibold">Sinopse</h3>
           <p className="mt-2 leading-7 text-zinc-300">
             {details.overview || "Sinopse indisponível."}
           </p>
-          <form
-            onSubmit={(event) => void addToPlaylist(event)}
-            className="mt-8 space-y-3 border-t border-white/15 pt-6"
-          >
-            <h3 className="text-lg font-semibold">Adicionar à playlist</h3>
-            <label htmlFor="modal-playlist" className="block text-sm">
-              Escolha uma lista ou crie outra
-            </label>
-            <select
-              id="modal-playlist"
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-              className="w-full rounded-xl border border-white/20 bg-zinc-900 p-3"
-            >
-              <option value="">Criar nova lista</option>
-              {playlists.map((playlist) => (
-                <option key={playlist.id} value={playlist.id}>
-                  {playlist.name}
-                </option>
-              ))}
-            </select>
-            {!selected && (
-              <input
-                aria-label="Nome da nova lista"
-                value={newName}
-                maxLength={100}
-                onChange={(event) => setNewName(event.target.value)}
-                placeholder="Nome da nova lista"
-                className="w-full rounded-xl border border-white/20 bg-zinc-900 p-3"
-              />
-            )}
+          <div className="mt-8 border-t border-white/15 pt-6">
             <button
-              type="submit"
-              disabled={busy || (!selected && !newName.trim())}
-              className="rounded-xl bg-emerald-500 px-5 py-3 font-semibold text-zinc-950 disabled:opacity-50"
+              type="button"
+              onClick={() => {
+                setMessage("");
+                setPickerOpen(true);
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-5 py-3 font-semibold text-zinc-950 shadow-lg transition hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-emerald-400"
             >
-              {busy ? "Adicionando..." : "Adicionar à playlist"}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Adicionar à playlist
             </button>
             {message && (
-              <p role="status" className="text-sm text-zinc-300">
+              <p role="status" className="mt-3 text-sm text-emerald-400">
                 {message}
               </p>
             )}
-          </form>
+          </div>
+          {pickerOpen && (
+            <PlaylistPickerModal
+              mediaType={details.mediaType}
+              id={details.id}
+              title={details.title}
+              onDismiss={() => setPickerOpen(false)}
+              onAdded={(name) => {
+                setMessage(`Adicionado à lista ${name}!`);
+                setPickerOpen(false);
+              }}
+            />
+          )}
         </article>
       )}
     </dialog>

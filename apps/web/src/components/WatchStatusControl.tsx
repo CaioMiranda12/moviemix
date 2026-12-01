@@ -64,6 +64,7 @@ export function WatchStatusControl({ mediaType, id }: Props) {
         await watchStatusApi.set(mediaType, id, next as WatchStatus);
       }
       setStatus(next as WatchStatus | "");
+      window.dispatchEvent(new Event("moviemix:watch-status-changed"));
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -94,7 +95,11 @@ export function WatchStatusControl({ mediaType, id }: Props) {
         <option value="">Sem status</option>
         {(Object.keys(watchStatusLabels) as WatchStatus[]).map((value) => (
           <option key={value} value={value}>
-            {watchStatusLabels[value]}
+            {value === "WATCHED"
+              ? "Já assisti"
+              : value === "WATCHING"
+                ? "Estou assistindo"
+                : watchStatusLabels[value]}
           </option>
         ))}
       </select>

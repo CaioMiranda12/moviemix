@@ -5,6 +5,14 @@ import { ratingsApi } from "../lib/ratings-api";
 
 type Props = { mediaType: MediaType; id: number };
 
+const ratingDescriptions = [
+  "Não gostei",
+  "Regular",
+  "Bom",
+  "Muito bom",
+  "Excelente",
+];
+
 export function RatingControl({ mediaType, id }: Props) {
   const { confirmDelete, confirmationDialog } = useDeleteConfirmation();
   const [score, setScore] = useState<number | null>(null);
@@ -58,6 +66,7 @@ export function RatingControl({ mediaType, id }: Props) {
       if (next === null) await ratingsApi.remove(mediaType, id);
       else await ratingsApi.set(mediaType, id, next);
       setScore(next);
+      window.dispatchEvent(new Event("moviemix:ratings-changed"));
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -72,10 +81,13 @@ export function RatingControl({ mediaType, id }: Props) {
   return (
     <section className="mt-6 space-y-2" aria-label="Minha avaliação">
       {confirmationDialog}
-      <h2 className="text-sm font-medium text-zinc-200">Minha avaliação</h2>
+      <h2 className="text-base font-semibold text-zinc-100">
+        O que você achou?
+      </h2>
+      <p className="text-sm text-zinc-400">Minha avaliação pessoal</p>
       <div className="flex flex-wrap items-center gap-2">
         <div
-          className="flex gap-1"
+          className="flex gap-0 sm:gap-1"
           role="group"
           aria-label="Avaliar de 1 a 5 estrelas"
         >
@@ -88,9 +100,21 @@ export function RatingControl({ mediaType, id }: Props) {
               title={`${value} ${value === 1 ? "estrela" : "estrelas"}`}
               disabled={loading || saving}
               onClick={() => void update(value)}
-              className={`rounded-md px-1 text-3xl focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50 ${score !== null && value <= score ? "text-amber-400" : "text-zinc-600 hover:text-amber-300"}`}
+              className={`flex size-10 items-center sm:size-11 justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-emerald-400 disabled:opacity-50 ${score !== null && value <= score ? "text-amber-400" : "text-zinc-500 hover:text-amber-300"}`}
             >
-              ★
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="size-8"
+                fill={
+                  score !== null && value <= score ? "currentColor" : "none"
+                }
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              >
+                <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2 1.2-6.8-5-4.9 6.9-1Z" />
+              </svg>
             </button>
           ))}
         </div>
@@ -108,6 +132,11 @@ export function RatingControl({ mediaType, id }: Props) {
           </button>
         )}
       </div>
+      <p aria-live="polite" className="text-sm text-zinc-300">
+        {score === null
+          ? "Toque nas estrelas para avaliar."
+          : ratingDescriptions[score - 1]}
+      </p>
       {(loading || saving) && (
         <p role="status" className="text-sm text-zinc-400">
           {loading ? "Carregando avaliação..." : "Salvando avaliação..."}
