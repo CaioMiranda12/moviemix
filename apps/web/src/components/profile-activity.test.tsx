@@ -13,15 +13,21 @@ afterEach(() => {
 });
 
 describe("Atividade no perfil", () => {
-  it("mantém os atalhos disponíveis mesmo quando as estatísticas falham", async () => {
-    vi.spyOn(profileApi, "stats").mockRejectedValue(new Error("Falha"));
+  it("mantém o perfil enxuto sem buscar estatísticas", () => {
+    const stats = vi.spyOn(profileApi, "stats");
     const logout = vi.fn().mockResolvedValue(undefined);
     render(
       <MemoryRouter>
         <ProfilePage email="teste@example.com" onLogout={logout} />
       </MemoryRouter>,
     );
-    await screen.findByRole("alert");
+    expect(stats).not.toHaveBeenCalled();
+    expect(screen.queryByText("Resumo da atividade")).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Minhas estatísticas" })
+        .getAttribute("href"),
+    ).toBe("/profile/statistics");
     expect(
       screen
         .getByRole("link", { name: "Minhas avaliações" })

@@ -17,6 +17,7 @@ import { MobileNavigation } from "./components/MobileNavigation";
 import { QuickCreatePlaylist } from "./components/QuickCreatePlaylist";
 import { LoginForm } from "./components/LoginForm";
 import { CatalogPage } from "./components/CatalogPage";
+import { StatisticsPage } from "./components/StatisticsPage";
 import { ProfilePage } from "./components/ProfilePage";
 import { RatingsPage } from "./components/RatingsPage";
 import { WatchStatusPage } from "./components/WatchStatusPage";
@@ -185,6 +186,11 @@ function AppRoutes() {
               <Navigate to="/login" replace />
             )
           }
+        />
+
+        <Route
+          path="/profile/statistics"
+          element={user ? <StatisticsPage /> : <Navigate to="/login" replace />}
         />
 
         <Route
