@@ -112,7 +112,8 @@ export function useDeleteConfirmation() {
           </div>
         </div>
       </div>,
-      document.body,
+      // A native modal makes everything outside it inert, including body portals.
+      document.querySelector("dialog[open]") ?? document.body,
     );
   return { confirmDelete, confirmationDialog };
 }

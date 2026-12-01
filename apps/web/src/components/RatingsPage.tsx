@@ -17,6 +17,14 @@ export function RatingsPage() {
   const [removing, setRemoving] = useState("");
   const [error, setError] = useState("");
 
+  const [activityRevision, setActivityRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setActivityRevision((current) => current + 1);
+    window.addEventListener("moviemix:ratings-changed", refresh);
+    return () =>
+      window.removeEventListener("moviemix:ratings-changed", refresh);
+  }, []);
+
   useEffect(() => {
     let active = true;
     ratingsApi
@@ -38,7 +46,7 @@ export function RatingsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activityRevision]);
 
   const visible = sortListItems(
     items.filter((item) => matchesListSearch(item.title, query)),

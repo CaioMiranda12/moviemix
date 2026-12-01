@@ -42,6 +42,14 @@ export function FavoritesPage() {
     };
   }, []);
 
+  const [activityRevision, setActivityRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setActivityRevision((current) => current + 1);
+    window.addEventListener("moviemix:ratings-changed", refresh);
+    return () =>
+      window.removeEventListener("moviemix:ratings-changed", refresh);
+  }, []);
+
   useEffect(() => {
     let active = true;
     ratingsApi
@@ -63,7 +71,7 @@ export function FavoritesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activityRevision]);
 
   const visible = sortListItems(
     items.filter((item) => matchesListSearch(item.title, query)),
