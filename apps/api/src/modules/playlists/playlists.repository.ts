@@ -1,6 +1,13 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { media, playlistItems, playlists } from "../../db/schema/index.js";
+import {
+  media,
+  playlistColor,
+  playlistItems,
+  playlists,
+} from "../../db/schema/index.js";
+
+export type PlaylistColor = (typeof playlistColor.enumValues)[number];
 
 export type Playlist = {
   id: string;
@@ -9,6 +16,7 @@ export type Playlist = {
   createdAt: Date;
   updatedAt: Date;
   visibility: "PRIVATE" | "PUBLIC";
+  color: PlaylistColor;
 };
 
 export type PlaylistItem = {
@@ -51,7 +59,12 @@ export interface PlaylistsRepository {
   ): Promise<"updated" | "missing" | "mismatch">;
   list(userId: string): Promise<Playlist[]>;
   create(userId: string, name: string): Promise<Playlist>;
-  rename(userId: string, id: string, name: string): Promise<Playlist | null>;
+  rename(
+    userId: string,
+    id: string,
+    name: string,
+    color?: PlaylistColor,
+  ): Promise<Playlist | null>;
   remove(userId: string, id: string): Promise<boolean>;
 }
 
@@ -65,6 +78,7 @@ export function makePlaylistsRepository(
     createdAt: playlists.createdAt,
     updatedAt: playlists.updatedAt,
     visibility: playlists.visibility,
+    color: playlists.color,
   };
   async function owned(userId: string, id: string) {
     const [row] = await db
@@ -292,10 +306,14 @@ export function makePlaylistsRepository(
         .returning(columns);
       return created!;
     },
-    async rename(userId, id, name) {
+    async rename(userId, id, name, color) {
       const [updated] = await db
         .update(playlists)
-        .set({ name, updatedAt: new Date() })
+        .set({
+          name,
+          ...(color === undefined ? {} : { color }),
+          updatedAt: new Date(),
+        })
         .where(and(eq(playlists.ownerId, userId), eq(playlists.id, id)))
         .returning(columns);
       return updated ?? null;

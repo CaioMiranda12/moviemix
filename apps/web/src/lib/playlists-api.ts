@@ -10,6 +10,18 @@ export type PlaylistItem = {
 
 export type PlaylistDetails = { playlist: Playlist; items: PlaylistItem[] };
 
+export const playlistColors = [
+  "emerald",
+  "violet",
+  "blue",
+  "pink",
+  "amber",
+  "teal",
+  "red",
+  "neutral",
+] as const;
+export type PlaylistColor = (typeof playlistColors)[number];
+
 export type Playlist = {
   id: string;
   name: string;
@@ -17,6 +29,7 @@ export type Playlist = {
   createdAt: string;
   updatedAt: string;
   visibility: "PRIVATE" | "PUBLIC";
+  color?: PlaylistColor;
 };
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
@@ -46,6 +59,8 @@ function isPlaylist(value: unknown): value is Playlist {
     (item.description === null || typeof item.description === "string") &&
     typeof item.createdAt === "string" &&
     typeof item.updatedAt === "string" &&
+    (item.color === undefined ||
+      playlistColors.some((color) => color === item.color)) &&
     (item.visibility === "PRIVATE" || item.visibility === "PUBLIC")
   );
 }
@@ -126,10 +141,14 @@ export const playlistsApi = {
     if (!isPlaylist(result)) throw new Error("Resposta inválida da lista.");
     return result;
   },
-  async rename(id: string, name: string): Promise<Playlist> {
+  async rename(
+    id: string,
+    name: string,
+    color?: PlaylistColor,
+  ): Promise<Playlist> {
     const result = await request(`/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, color }),
     });
     if (!isPlaylist(result)) throw new Error("Resposta inválida da lista.");
     return result;
