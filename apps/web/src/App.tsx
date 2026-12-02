@@ -14,7 +14,7 @@ import {
 } from "react-router-dom";
 import { AppHeader } from "./components/AppHeader";
 import { MobileNavigation } from "./components/MobileNavigation";
-import { QuickCreatePlaylist } from "./components/QuickCreatePlaylist";
+import { DesktopSidebar } from "./components/DesktopSidebar";
 import { LoginForm } from "./components/LoginForm";
 import { CatalogPage } from "./components/CatalogPage";
 import { StatisticsPage } from "./components/StatisticsPage";
@@ -110,112 +110,125 @@ function AppRoutes() {
   }
 
   return (
-    <>
+    <div className={user ? "app-shell" : undefined}>
       {user && (
-        <AppHeader
-          email={user.email}
+        <DesktopSidebar
           pathname={(backgroundLocation || location).pathname}
           search={(backgroundLocation || location).search}
-          onLogout={handleLogout}
-          loggingOut={loggingOut}
-          logoutError={logoutError}
         />
       )}
-      {user && <MobileNavigation />}
-      {user && <QuickCreatePlaylist />}
-      <Routes location={backgroundLocation || location}>
-        <Route
-          path="/login"
-          element={
-            user ? (
-              <Navigate to="/" replace />
-            ) : (
-              <LoginForm onLogin={handleLogin} />
-            )
-          }
-        />
+      <div className="min-w-0">
+        {user && (
+          <AppHeader
+            email={user.email}
+            pathname={(backgroundLocation || location).pathname}
+            search={(backgroundLocation || location).search}
+            onLogout={handleLogout}
+            loggingOut={loggingOut}
+            logoutError={logoutError}
+          />
+        )}
+        {user && <MobileNavigation />}
+        <Routes location={backgroundLocation || location}>
+          <Route
+            path="/login"
+            element={
+              user ? (
+                <Navigate to="/" replace />
+              ) : (
+                <LoginForm onLogin={handleLogin} />
+              )
+            }
+          />
 
-        <Route
-          path="/register"
-          element={user ? <Navigate to="/" replace /> : <RegisterForm />}
-        />
+          <Route
+            path="/register"
+            element={user ? <Navigate to="/" replace /> : <RegisterForm />}
+          />
 
-        <Route
-          path="/"
-          element={user ? <CatalogPage /> : <Navigate to="/login" replace />}
-        />
+          <Route
+            path="/"
+            element={user ? <CatalogPage /> : <Navigate to="/login" replace />}
+          />
 
-        <Route
-          path="/shared/lists/:id"
-          element={<PublicPlaylistPage isAuthenticated={Boolean(user)} />}
-        />
-        <Route
-          path="/lists"
-          element={user ? <PlaylistsPage /> : <Navigate to="/login" replace />}
-        />
+          <Route
+            path="/shared/lists/:id"
+            element={<PublicPlaylistPage isAuthenticated={Boolean(user)} />}
+          />
+          <Route
+            path="/lists"
+            element={
+              user ? <PlaylistsPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/lists/:id"
-          element={
-            user ? <PlaylistDetailsPage /> : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/lists/:id"
+            element={
+              user ? <PlaylistDetailsPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/my-list"
-          element={user ? <FavoritesPage /> : <Navigate to="/login" replace />}
-        />
+          <Route
+            path="/my-list"
+            element={
+              user ? <FavoritesPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/watching"
-          element={
-            user ? <WatchStatusPage /> : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/watching"
+            element={
+              user ? <WatchStatusPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/profile"
-          element={
-            user ? (
-              <ProfilePage
-                email={user.email}
-                onLogout={handleLogout}
-                loggingOut={loggingOut}
-              />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
+          <Route
+            path="/profile"
+            element={
+              user ? (
+                <ProfilePage
+                  email={user.email}
+                  onLogout={handleLogout}
+                  loggingOut={loggingOut}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/profile/statistics"
-          element={user ? <StatisticsPage /> : <Navigate to="/login" replace />}
-        />
+          <Route
+            path="/profile/statistics"
+            element={
+              user ? <StatisticsPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="/ratings"
-          element={user ? <RatingsPage /> : <Navigate to="/login" replace />}
-        />
+          <Route
+            path="/ratings"
+            element={user ? <RatingsPage /> : <Navigate to="/login" replace />}
+          />
 
-        <Route
-          path="/:mediaType/:id"
-          element={
-            user ? <TitleDetailsPage /> : <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="/:mediaType/:id"
+            element={
+              user ? <TitleDetailsPage /> : <Navigate to="/login" replace />
+            }
+          />
 
-        <Route
-          path="*"
-          element={<Navigate to={user ? "/" : "/login"} replace />}
-        />
-      </Routes>
+          <Route
+            path="*"
+            element={<Navigate to={user ? "/" : "/login"} replace />}
+          />
+        </Routes>
+      </div>
       {backgroundLocation && user && (
         <Routes>
           <Route path="/:mediaType/:id" element={<MediaDetailsModal />} />
         </Routes>
       )}
-    </>
+    </div>
   );
 }
 

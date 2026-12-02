@@ -54,9 +54,7 @@ describe("acessibilidade e recuperação do catálogo", () => {
     const skip = screen.getByRole("link", { name: "Pular para o conteúdo" });
     expect(skip.getAttribute("href")).toBe("#catalog-content");
     expect(document.getElementById("catalog-content")).not.toBeNull();
-    expect(
-      screen.getByRole("navigation", { name: "Navegação da conta" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("banner")).toBeTruthy();
     await screen.findByText("Nenhum resultado encontrado.");
   });
 

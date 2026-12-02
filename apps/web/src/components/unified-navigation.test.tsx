@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import App from "../App";
 import { authApi } from "../lib/auth-api";
@@ -62,7 +63,9 @@ describe("navegação unificada", () => {
     expect(window.location.pathname).toBe("/lists");
     expect(lists.getAttribute("aria-current")).toBe("page");
     expect(
-      screen.getByRole("link", { name: "Favoritos" }).getAttribute("href"),
+      within(screen.getByRole("banner"))
+        .getByRole("link", { name: "Favoritos" })
+        .getAttribute("href"),
     ).toBe("/my-list");
     expect(screen.getAllByRole("banner")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Abrir busca" }));
