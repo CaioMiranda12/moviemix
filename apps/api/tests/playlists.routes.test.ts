@@ -18,6 +18,7 @@ const item = {
   createdAt: new Date(),
   updatedAt: new Date(),
   visibility: "PRIVATE" as const,
+  color: "emerald" as const,
 };
 
 function setup() {
@@ -35,7 +36,11 @@ function setup() {
     reorderItems: vi.fn(async () => "updated" as const),
     list: vi.fn(async () => [item]),
     create: vi.fn(async (_user, name) => ({ ...item, name })),
-    rename: vi.fn(async (_user, _id, name) => ({ ...item, name })),
+    rename: vi.fn(async (_user, _id, name, color) => ({
+      ...item,
+      name,
+      color: color ?? item.color,
+    })),
     remove: vi.fn(async () => true),
   };
   const app = buildApp({
@@ -127,6 +132,7 @@ describe("Personal playlists", () => {
       userId,
       playlistId,
       "Favoritos",
+      undefined,
     );
     const deleted = await app.inject({
       method: "DELETE",
@@ -135,6 +141,34 @@ describe("Personal playlists", () => {
     });
     expect(deleted.statusCode).toBe(204);
     expect(repository.remove).toHaveBeenCalledWith(userId, playlistId);
+    await app.close();
+  });
+  it("updates a valid color and rejects unsupported colors", async () => {
+    const { app, repository } = setup();
+    const headers = { cookie, origin };
+    const url = `/playlists/${playlistId}`;
+    const result = await app.inject({
+      method: "PATCH",
+      url,
+      headers,
+      payload: { name: "Cinema", color: "violet" },
+    });
+    expect(result.statusCode).toBe(200);
+    expect(result.json().color).toBe("violet");
+    expect(repository.rename).toHaveBeenCalledWith(
+      userId,
+      playlistId,
+      "Cinema",
+      "violet",
+    );
+    const invalid = await app.inject({
+      method: "PATCH",
+      url,
+      headers,
+      payload: { name: "Cinema", color: "invalid" },
+    });
+    expect(invalid.statusCode).toBe(400);
+    expect(repository.rename).toHaveBeenCalledTimes(1);
     await app.close();
   });
   it("returns 404 for lists not owned by the user", async () => {

@@ -19,6 +19,16 @@ export const playlistVisibility = pgEnum("playlist_visibility", [
   "PRIVATE",
   "PUBLIC",
 ]);
+export const playlistColor = pgEnum("playlist_color", [
+  "emerald",
+  "violet",
+  "blue",
+  "pink",
+  "amber",
+  "teal",
+  "red",
+  "neutral",
+]);
 export const watchStatus = pgEnum("watch_status", [
   "WANT_TO_WATCH",
   "WATCHING",
@@ -146,6 +156,7 @@ export const playlists = pgTable(
     name: varchar("name", { length: 80 }).notNull(),
     description: varchar("description", { length: 500 }),
     visibility: playlistVisibility("visibility").notNull().default("PRIVATE"),
+    color: playlistColor("color").notNull().default("emerald"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

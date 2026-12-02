@@ -14,6 +14,21 @@ const nameSchema = z
   .object({ name: z.string().trim().min(1).max(80) })
   .strict();
 
+const editSchema = nameSchema.extend({
+  color: z
+    .enum([
+      "emerald",
+      "violet",
+      "blue",
+      "pink",
+      "amber",
+      "teal",
+      "red",
+      "neutral",
+    ])
+    .optional(),
+});
+
 export function registerPlaylistsRoutes(
   app: FastifyInstance,
   findSessionUser?: FindSessionUser,
@@ -262,7 +277,7 @@ export function registerPlaylistsRoutes(
       const user = await requireAuth(request, reply);
       if (!user) return reply;
       const id = idSchema.safeParse(request.params.id);
-      const body = nameSchema.safeParse(request.body);
+      const body = editSchema.safeParse(request.body);
       if (!id.success || !body.success)
         return reply.code(400).send({ error: "Invalid playlist data" });
       try {
@@ -270,6 +285,7 @@ export function registerPlaylistsRoutes(
           user.id,
           id.data,
           body.data.name,
+          body.data.color,
         );
         return updated ?? reply.code(404).send({ error: "Playlist not found" });
       } catch (error) {
