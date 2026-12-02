@@ -224,12 +224,24 @@ export function PlaylistDetailsPage() {
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-4 py-6 pb-28 text-zinc-100 sm:px-8 sm:py-8 md:pb-8">
       {confirmationDialog}
-      <Link
-        to="/lists"
-        className="mb-4 inline-block text-sm text-emerald-400 hover:underline"
+      <nav
+        aria-label="Caminho da página"
+        className="mb-4 flex flex-wrap items-center gap-2 text-sm"
       >
-        ← Minhas listas
-      </Link>
+        <Link to="/lists" className="text-emerald-400 hover:underline">
+          ← Minhas listas
+        </Link>
+        {data && (
+          <>
+            <span aria-hidden="true" className="text-zinc-500">
+              /
+            </span>
+            <span aria-current="page" className="break-all text-zinc-300">
+              {data.playlist.name}
+            </span>
+          </>
+        )}
+      </nav>
       {loading && !data ? <p role="status">Carregando lista...</p> : null}
       {error && (
         <p

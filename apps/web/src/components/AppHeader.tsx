@@ -14,8 +14,6 @@ export function AppHeader({
   email,
   pathname,
   search,
-  onLogout,
-  loggingOut,
   logoutError,
 }: AppHeaderProps) {
   const navigate = useNavigate();
@@ -39,6 +37,22 @@ export function AppHeader({
     if (searchOpen) input.current?.focus();
   }, [searchOpen]);
 
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open], [aria-modal='true']")
+      ) {
+        event.preventDefault();
+        setSearchOpen(true);
+        input.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+
   function closeSearch() {
     setSearchOpen(false);
     setQuery("");
@@ -58,17 +72,17 @@ export function AppHeader({
   }
 
   return (
-    <div className="sticky top-0 z-30 border-b border-white/10 bg-zinc-950/95 shadow-lg backdrop-blur-md md:static">
+    <div className="sticky top-0 z-30 border-b border-white/10 bg-zinc-950/95 shadow-lg backdrop-blur-md">
       <div className="mx-auto max-w-[1600px] px-4 py-3 sm:px-8">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex w-full items-center gap-3 md:w-auto">
+          <div className="flex w-full items-center gap-3">
             <Link
               to="/"
               onClick={() => {
                 setSearchOpen(false);
                 setQuery("");
               }}
-              className="mr-auto text-2xl font-bold text-emerald-400"
+              className="mr-auto md:hidden text-2xl font-bold text-emerald-400"
             >
               MovieMix
             </Link>
@@ -80,7 +94,7 @@ export function AppHeader({
                 setQuery("");
               }}
               className={({ isActive }) =>
-                `cinema-arrow cinema-rail-arrow ${isActive ? "header-favorite-active" : ""}`
+                `mobile-header-favorites cinema-arrow cinema-rail-arrow ${isActive ? "header-favorite-active" : ""}`
               }
             >
               <svg
@@ -104,7 +118,7 @@ export function AppHeader({
               aria-expanded={searchOpen}
               aria-controls={searchOpen ? "catalog-search" : undefined}
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              className="cinema-arrow cinema-rail-arrow"
+              className="cinema-arrow cinema-rail-arrow desktop-search-trigger"
             >
               <svg
                 aria-hidden="true"
@@ -118,46 +132,15 @@ export function AppHeader({
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="m16 16 5 5" />
               </svg>
+              <span className="hidden md:block text-sm text-zinc-300">
+                Buscar filmes ou séries...
+              </span>
+              <kbd className="hidden md:block text-xs text-zinc-400">
+                Ctrl + K
+              </kbd>
             </button>
           </div>
           <span className="sr-only">Conectado como {email}</span>
-          <nav
-            aria-label="Navegação da conta"
-            className="hidden w-full flex-wrap items-center gap-2 md:flex md:w-auto md:gap-3"
-          >
-            <Link
-              to="/profile"
-              className="rounded-xl border border-sky-400/40 px-4 py-2 text-sm font-medium text-sky-300 hover:bg-white/10"
-            >
-              Meu perfil
-            </Link>
-            <Link
-              to="/ratings"
-              className="rounded-xl border border-amber-400/40 px-4 py-2 text-sm font-medium text-amber-300 hover:bg-white/10"
-            >
-              ★ Minhas avaliações
-            </Link>
-            <Link
-              to="/watching"
-              className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-white/10"
-            >
-              ◷ Acompanhamento
-            </Link>
-            <Link
-              to="/lists"
-              className="rounded-xl border border-emerald-400/50 px-4 py-2 text-sm font-medium text-emerald-400 hover:bg-white/10"
-            >
-              Minhas listas
-            </Link>
-            <button
-              type="button"
-              onClick={() => void onLogout()}
-              disabled={loggingOut}
-              className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-60"
-            >
-              {loggingOut ? "Saindo..." : "Sair"}
-            </button>
-          </nav>
         </header>
         {logoutError && (
           <p role="alert" className="mt-4 text-sm text-red-400">

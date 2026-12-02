@@ -104,7 +104,7 @@ export function ProfilePage({
           </div>
         </section>
         {onLogout && (
-          <section className="mt-8 md:hidden" aria-labelledby="profile-account">
+          <section className="mt-8" aria-labelledby="profile-account">
             <h2 id="profile-account" className="mb-3 text-lg font-semibold">
               Minha conta
             </h2>

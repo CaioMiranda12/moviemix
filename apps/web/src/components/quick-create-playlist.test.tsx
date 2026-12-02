@@ -41,6 +41,20 @@ function setup() {
 }
 
 describe("QuickCreatePlaylist", () => {
+  it("abre diretamente o modal pelo botão lateral e cancela pelo X", () => {
+    render(
+      <MemoryRouter>
+        <QuickCreatePlaylist sidebar />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Criar lista" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Fechar criação de lista" }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
   it("cancela sem chamar a API", () => {
     setup();
     expect(screen.getByRole("dialog")).toBeTruthy();
